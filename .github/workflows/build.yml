@@ -1,0 +1,39 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show files
+        run: ls -R | head -50
+      - name: Unzip project
+        run: |
+          mkdir work
+          if [ -f HandScroll.zip ]; then ZIP=HandScroll.zip; else ZIP="$(find . -maxdepth 3 -name '*.zip' -not -path './work/*' | head -n 1)"; fi
+          echo "Using zip: $ZIP"
+          unzip -q "$ZIP" -d work
+          echo "DIR=$(dirname "$(find work -name settings.gradle.kts | head -n 1)")" >> "$GITHUB_ENV"
+      - name: Download hand model
+        run: |
+          mkdir -p "$DIR/app/src/main/assets"
+          curl -L --fail -o "$DIR/app/src/main/assets/hand_landmarker.task" https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+          ls -l "$DIR/app/src/main/assets"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build
+        working-directory: ${{ env.DIR }}
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HandScroll-apk
+          path: ${{ env.DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          
